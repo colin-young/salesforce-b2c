@@ -551,7 +551,12 @@ exports.ManagePayment = function () {
     var refundFullParam = request.httpParameterMap.isFullRefund.stringValue || null;
     var refundCaptureId = request.httpParameterMap.refundCaptureId.stringValue || null;
 
-    if (request.httpMethod !== 'GET' && !csrfProtection.validateRequest()) {
+    // Mutating actions (capture/refund/void) are picked from request parameters
+    // regardless of HTTP method, so the CSRF guard must apply to them
+    // unconditionally. Require a POST with a valid CSRF token whenever a mutating
+    // action is requested; a GET carrying an action param must never be honoured.
+    var isMutating = !!(captureAction || refundAction || voidAction);
+    if (isMutating && (request.httpMethod !== 'POST' || !csrfProtection.validateRequest())) {
         ISML.renderTemplate('csrfFail');
         return; // eslint-disable-line consistent-return
     }
